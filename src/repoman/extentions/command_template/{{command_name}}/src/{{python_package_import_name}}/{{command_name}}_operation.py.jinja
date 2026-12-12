@@ -1,0 +1,15 @@
+"""Core operation for the {{ command_name }} command."""
+
+
+class InvalidProjectIDError(ValueError):
+    """The caller supplied an empty project identifier."""
+
+
+def project_message(project_id: str | None = None) -> str:
+    """Build the project message for a CLI, HTTP handler, or Python caller."""
+    message = "Running {{ command_name }}."
+    if project_id is None:
+        return message
+    if not project_id.strip():
+        raise InvalidProjectIDError("Project ID cannot be blank.")
+    return f"{message}\nProject ID: {project_id}"

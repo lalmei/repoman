@@ -2,12 +2,14 @@
 
 from typing import Annotated
 
-from typer import Option, Typer, echo
+from typer import BadParameter, Option, Typer, echo
+
+from {{python_package_import_name}}.{{command_name}}_operation import InvalidProjectIDError, project_message
 
 app = Typer(invoke_without_command=True)
 
 
-@app.callback(help={{ command_description | pprint }})
+@app.callback(help={{ command_description | tojson }})
 def run(
     project_id: Annotated[
         str | None,
@@ -15,6 +17,8 @@ def run(
     ] = None,
 ) -> None:
     """Run the starter command."""
-    echo("Running {{ command_name }}.")
-    if project_id is not None:
-        echo(f"Project ID: {project_id}")
+    try:
+        message = project_message(project_id)
+    except InvalidProjectIDError as exc:
+        raise BadParameter(str(exc), param_hint="--project-id") from exc
+    echo(message)
