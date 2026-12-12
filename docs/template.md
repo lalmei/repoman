@@ -17,7 +17,7 @@ The installed CLI's `--version` reads the version from the wheel's distribution 
 Generated projects that have a CLI can add new subcommands without editing repoman's core template:
 
 - **Command:** `repoman generator add <command_name>`
-- **What it does:** Uses a **Copier-backed command extension template** under `src/repoman/extentions/command_template/` (the directory is named `extentions` in the repo—historical spelling). It creates a new command module under `src/{{ package }}/cli/commands/<command_name>/` and a test file under `tests/test_cli/test_<command_name>.py`, and records extension lifecycle metadata in `.repoman/extensions.yml`.
+- **What it does:** Uses a **Copier-backed command extension template** under `src/repoman/extentions/command_template/` (the directory is named `extentions` in the repo—historical spelling). It creates a new command module under `src/{{ package }}/cli/commands/<command_name>/`, a reusable `src/{{ package }}/<command_name>_operation.py` module, and a test file under `tests/test_cli/test_<command_name>.py`, and records extension lifecycle metadata in `.repoman/extensions.yml`.
 
 From a generated project, `repoman generator add sample_command` creates a starter you can run with `uv run <cli-name> sample_command`. Add `--project-id example-project` to display a project ID. The generated tests call the command through the root CLI and check its output.
 

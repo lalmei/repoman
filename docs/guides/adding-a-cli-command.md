@@ -18,6 +18,7 @@ Example: `repoman generator add mycommand` creates a new CLI subcommand `mycomma
 ## What gets created
 
 - A **command module** under `src/<your_package>/cli/commands/<command_name>/` (e.g. `__init__.py` and any template files).
+- A framework-independent operation under `src/<your_package>/<command_name>_operation.py`. Python and HTTP callers can use `project_message()` directly. The command maps its validation error to a Typer parameter error.
 - A **test file** under `tests/test_cli/test_<command_name>.py`.
 
 The new subcommand is discovered by your project’s CLI (Typer) so it appears when you run your project’s entry point (e.g. `uv run my-app mycommand`).

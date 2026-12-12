@@ -1,8 +1,10 @@
 """Test the generated command through the root CLI."""
 
+import pytest
 from typer.testing import CliRunner
 
 from {{ python_package_import_name }}.cli import cli
+from {{python_package_import_name}}.{{command_name}}_operation import InvalidProjectIDError, project_message
 
 
 def test_starter_runs() -> None:
@@ -22,3 +24,12 @@ def test_starter_accepts_project_id() -> None:
         "Running {{ command_name }}.",
         "Project ID: example-project",
     ]
+
+
+def test_blank_project_id() -> None:
+    """Expose the same validation to Python and CLI callers."""
+    with pytest.raises(InvalidProjectIDError, match="cannot be blank"):
+        project_message(" ")
+    result = CliRunner().invoke(cli, ["{{ command_name }}", "--project-id", " "])
+    assert result.exit_code == 2
+    assert "Project ID cannot be blank." in result.output

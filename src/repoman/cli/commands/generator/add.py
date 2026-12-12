@@ -139,10 +139,12 @@ def add(
     )
     test_output_file = project_dir_path / "tests" / "test_cli" / f"test_{command_name}.py"
 
+    operation_file = project_dir_path / "src" / python_package_import_name / f"{command_name}_operation.py"
     if not force:
-        if command_output_file.exists():
-            console.print(warning_panel(command_file_exists_use_force(command_output_file), console=console))
-            raise Exit(1) from None
+        for output in (command_output_file, operation_file):
+            if output.exists():
+                console.print(warning_panel(command_file_exists_use_force(output), console=console))
+                raise Exit(1) from None
         if test_output_file.exists():
             console.print(warning_panel(test_file_exists_use_force(test_output_file), console=console))
             raise Exit(1) from None
@@ -197,6 +199,8 @@ def add(
         f"  - {expected_command_file.relative_to(project_dir_path)}\n"
         f"  - {expected_test_file.relative_to(project_dir_path)}"
     )
+    if operation_file.is_file():
+        summary_section += f"\n  - {operation_file.relative_to(project_dir_path)}"
     body_text = f"{summary_section}\n\nNext steps:\n{steps_text}"
     console.print(
         command_created(
