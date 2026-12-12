@@ -1,0 +1,29 @@
+"""Exercise package imports outside the test runner's already populated module cache."""
+
+import subprocess
+import sys
+
+
+def test_import_leaves_optional_interfaces_unloaded() -> None:
+    """Import the package before either interface starts."""
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+import {{ python_package_import_name }} as package
+assert callable(package.get_version)
+assert "typer" not in sys.modules
+assert "fastapi" not in sys.modules
+assert "{{ python_package_import_name }}.cli" not in sys.modules
+assert "{{ python_package_import_name }}.app" not in sys.modules
+{% if python_package_command_line_name %}
+from {{ python_package_import_name }}.cli import cli
+from {{ python_package_import_name }}.cli.main_cli import main
+assert package.cli is cli and package.main is main
+{% endif %}
+""",
+        ],
+        check=True,
+    )
