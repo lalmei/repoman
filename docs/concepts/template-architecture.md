@@ -7,7 +7,7 @@ This page describes the main optional parts of the repoman template. Template so
 When `fastapi_enabled` is true, the template generates an `app/` package with a conventional FastAPI setup:
 
 - `get_application(config=None)` in `app/asgi.py` uses the supplied configuration or creates `Config()`. It stores that instance on `app.state.config` and mounts the root router at the configured API prefix.
-- The lifespan initializes the shared `AiohttpClient` using `app.state.config` at startup and closes it at shutdown.
+- The lifespan opens one `aiohttp.ClientSession` per app and closes it on shutdown. In a handler, use `request.app.state.http_client` for outbound requests. When upgrading a project that calls `AiohttpClient.get(...)`, pass the app session to the caller and use `session.get(...)`.
 - `app/router.py` includes the health and ready endpoints when `include_health_endpoints` is true.
 - **Supporting modules:** Controllers, views, exceptions, state helpers, and the aiohttp client live under `app/`.
 

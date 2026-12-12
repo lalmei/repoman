@@ -24,6 +24,8 @@ Repoman prompts for:
 | `fastapi_api_prefix`       | API route prefix                     | `/api`  |
 | `fastapi_debug`            | Enable FastAPI debug mode            | `false` |
 | `include_health_endpoints` | Include health and ready endpoints   | `true`  |
+| `postgres_enabled`         | PostgreSQL transactions and disposable CI database | `false` |
+| `tracing_enabled`          | OpenTelemetry HTTP server spans      | `false` |
 | `aiohttp_timeout`          | HTTP client timeout (seconds)        | `2`     |
 | `aiohttp_pool_size`        | HTTP client pool size                | `100`   |
 

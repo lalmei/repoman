@@ -37,6 +37,9 @@ def fastapi(
     ] = None,
     force: bool = Option(False, "--force", "-f", help="Overwrite existing files"),
     dry_run: bool = Option(False, "--dry-run", help="Show what would be created without creating"),
+    *,
+    postgres: Annotated[bool, Option("--postgres", help="Include PostgreSQL and its CI transaction test")] = False,
+    tracing: Annotated[bool, Option("--tracing", help="Instrument requests with OpenTelemetry")] = False,
 ) -> None:
     """Create a FastAPI server project with no dataset modules.
 
@@ -47,6 +50,10 @@ def fastapi(
     template_path_obj = current_file.parent.parent.parent.parent if template_path is None else Path(template_path)
     output_dir_base = Path.cwd() if output_dir is None else Path(output_dir)
     data = build_preset_data("fastapi", project_name)
+    if postgres:
+        data["postgres_enabled"] = True
+    if tracing:
+        data["tracing_enabled"] = True
     run_create(
         project_name=project_name,
         output_dir=output_dir_base,

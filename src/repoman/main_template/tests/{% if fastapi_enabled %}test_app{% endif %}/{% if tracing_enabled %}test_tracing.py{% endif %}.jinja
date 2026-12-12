@@ -1,0 +1,39 @@
+"""Inspect server spans without an exporter service or global provider changes."""
+
+import pytest
+from fastapi.testclient import TestClient
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+from {{python_package_import_name}}.app import get_application
+
+
+def test_request_span(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Identify a route by its pattern while omitting request and exception content."""
+    provider = TracerProvider()
+    exporter = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(trace, "get_tracer", provider.get_tracer)
+    app = get_application()
+
+    @app.get("/failure/{item}")
+    def fail() -> None:
+        raise ValueError("private-message")
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        trace_id = "0123456789abcdef0123456789abcdef"
+        parent_id = "0123456789abcdef"
+        response = client.get("/failure/private-value", headers={"traceparent": f"00-{trace_id}-{parent_id}-01"})
+        assert response.status_code == 500
+    (span,) = exporter.get_finished_spans()
+    assert span.parent is not None
+    assert span.parent.span_id == int(parent_id, 16)
+    assert span.parent.trace_id == int(trace_id, 16)
+    assert span.name == "GET /failure/{item}"
+    assert span.attributes is not None
+    assert span.attributes["http.response.status_code"] == 500
+    assert span.status.status_code is trace.StatusCode.ERROR
+    assert not span.events
+    assert "private" not in str(span.attributes)

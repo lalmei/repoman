@@ -9,8 +9,9 @@ from {{python_package_import_name}}.app.exceptions import (
     HTTPException,
     http_exception_handler,
 )
+from {{python_package_import_name}}.app.middleware import RequestLoggingApp
 from {{python_package_import_name}}.app.router import root_api_router
-from {{python_package_import_name}}.app.utils import AiohttpClient
+from {{python_package_import_name}}.app.utils import create_http_client
 from {{python_package_import_name}}.config import Config
 from {{python_package_import_name}}.utils.logging import get_logger_console
 
@@ -19,24 +20,10 @@ logger, _ = get_logger_console(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Lifespan context manager for FastAPI application.
-
-    Uses the application configuration to initialize the AiohttpClient on
-    startup and closes the client on shutdown.
-
-    Args:
-        app: The FastAPI application instance.
-
-    Yields:
-        None
-    """
-    logger.debug("Execute FastAPI startup event handler.")
-    AiohttpClient.get_aiohttp_client(app.state.config.fastapi_config)
-    try:
+    """Own this application's outbound session until its lifespan ends."""
+    async with create_http_client(app.state.config.fastapi_config) as session:
+        app.state.http_client = session
         yield
-    finally:
-        logger.debug("Execute FastAPI shutdown event handler.")
-        await AiohttpClient.close_aiohttp_client()
 
 
 def get_application(config: Config | None = None) -> FastAPI:
@@ -55,7 +42,7 @@ def get_application(config: Config | None = None) -> FastAPI:
         config = Config()
     logger.debug("Initialize FastAPI application node.")
     fc = config.fastapi_config
-    app = FastAPI(
+    app = RequestLoggingApp(
         title=config.app_name,
         description=config.app_description,
         version=config.app_version,

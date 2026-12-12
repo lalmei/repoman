@@ -184,6 +184,18 @@ fastapi_enabled:
   help: Enable FastAPI application structure
   default: true
 
+postgres_enabled:
+  type: bool
+  help: Include PostgreSQL transaction support and a disposable CI database
+  default: false
+  when: "{{ fastapi_enabled }}"
+
+tracing_enabled:
+  type: bool
+  help: Instrument HTTP requests with the OpenTelemetry API
+  default: false
+  when: "{{ fastapi_enabled }}"
+
 fastapi_docs_url:
   type: str
   help: FastAPI documentation endpoint path
