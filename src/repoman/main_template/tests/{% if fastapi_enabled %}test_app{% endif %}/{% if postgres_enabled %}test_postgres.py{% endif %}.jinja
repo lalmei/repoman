@@ -1,0 +1,35 @@
+"""Exercise commit and rollback against a disposable PostgreSQL database."""
+
+import os
+from uuid import uuid4
+
+import pytest
+from psycopg import sql
+
+from {{python_package_import_name}}.database import transaction
+
+
+def test_postgres_transaction() -> None:
+    """Only committed rows should be visible to subsequent connections."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Set TEST_DATABASE_URL to a disposable PostgreSQL database")
+    table = sql.Identifier(f"transaction_test_{uuid4().hex}")
+    with transaction(url) as connection:
+        connection.execute(sql.SQL("CREATE TABLE {} (value integer)").format(table))
+    try:
+        insert = sql.SQL("INSERT INTO {} VALUES (%s)").format(table)
+        with transaction(url) as connection:
+            connection.execute(insert, (1,))
+        def insert_and_fail() -> None:
+            with transaction(url) as connection:
+                connection.execute(insert, (2,))
+                raise ValueError("cancel transaction")
+
+        with pytest.raises(ValueError, match="cancel transaction"):
+            insert_and_fail()
+        with transaction(url) as connection:
+            assert connection.execute(sql.SQL("SELECT value FROM {}").format(table)).fetchall() == [(1,)]
+    finally:
+        with transaction(url) as connection:
+            connection.execute(sql.SQL("DROP TABLE {}").format(table))

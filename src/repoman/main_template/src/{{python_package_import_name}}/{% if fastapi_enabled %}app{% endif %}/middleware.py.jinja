@@ -1,0 +1,83 @@
+"""Correlate requests with response headers and completion logs."""
+
+import logging
+import re
+from http import HTTPStatus
+from time import perf_counter
+from uuid import uuid4
+
+from fastapi import FastAPI
+{% if tracing_enabled %}
+from opentelemetry import propagate, trace
+from opentelemetry.trace import SpanKind, StatusCode
+{% endif %}
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+logger = logging.getLogger("uvicorn.error.{{python_package_import_name}}.requests")
+_REQUEST_ID = re.compile(r"[a-zA-Z0-9_.-]{1,128}")
+
+
+class RequestLoggingApp(FastAPI):
+    """Wrap framework error responses as well as successful responses."""
+
+    def build_middleware_stack(self) -> ASGIApp:
+        """Observe the complete HTTP response, including streamed bodies."""
+        return RequestLoggingMiddleware(super().build_middleware_stack())
+
+
+class RequestLoggingMiddleware:
+    """Attach a request identifier and log the matched route after completion."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        """Wrap an ASGI application."""
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Measure HTTP requests and forward other ASGI events unchanged."""
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        supplied_id = Headers(scope=scope).get("x-request-id", "")
+        request_id = supplied_id if _REQUEST_ID.fullmatch(supplied_id) else str(uuid4())
+        scope.setdefault("state", {})["request_id"] = request_id
+        started = perf_counter()
+        status: int = HTTPStatus.INTERNAL_SERVER_ERROR
+
+        async def send_response(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                MutableHeaders(scope=message)["X-Request-ID"] = request_id
+            await send(message)
+
+{% if tracing_enabled %}
+        tracer = trace.get_tracer("{{python_package_import_name}}.http")
+        with tracer.start_as_current_span(
+            "HTTP request",
+            context=propagate.extract(Headers(scope=scope)),
+            kind=SpanKind.SERVER,
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+{% endif %}
+{% filter indent(4 if tracing_enabled else 0, first=true) %}
+        try:
+            await self.app(scope, receive, send_response)
+        finally:
+            # Included routers carry their full pattern in FastAPI's routing context.
+            matched = scope.get("fastapi", {}).get("effective_route_context") or scope.get("route")
+            route = getattr(matched, "path_format", "unmatched")
+            logger.info(
+                "request_id=%s method=%s route=%s status=%d duration_ms=%.2f",
+                request_id, scope["method"], route, status, (perf_counter() - started) * 1000,
+            )
+{% if tracing_enabled %}
+            span.update_name(f"{scope['method']} {route}")
+            span.set_attribute("http.route", route)
+            span.set_attribute("http.request.method", scope["method"])
+            span.set_attribute("http.response.status_code", status)
+            if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+                span.set_status(StatusCode.ERROR)
+{% endif %}
+{% endfilter %}

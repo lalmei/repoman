@@ -130,6 +130,7 @@ repoman create cpp cpp my-cpp-lib
 repoman create library library my-lib --dry-run
 repoman create docs docs-only docs-project --output /path/to/parent
 repoman create fastapi fastapi my-api
+repoman create fastapi fastapi my-api --postgres --tracing
 ```
 
 **Astro personal site**

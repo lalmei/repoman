@@ -26,6 +26,15 @@ default:
 
 quality:
   stage: quality
+{% if fastapi_enabled and postgres_enabled and not docs_only %}
+  services:
+    - name: postgres:18-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: app_test
+    POSTGRES_PASSWORD: ci_test
+    TEST_DATABASE_URL: postgresql://postgres:ci_test@postgres:5432/app_test
+{% endif %}
   script:
     - make setup
 {% if not docs_only %}

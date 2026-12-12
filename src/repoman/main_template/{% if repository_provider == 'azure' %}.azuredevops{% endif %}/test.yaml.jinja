@@ -165,6 +165,9 @@ stages:
             make check-format
           displayName: 'Check formatting'
 
+{% if fastapi_enabled and postgres_enabled and not docs_only %}
+        - template: stages/postgres.yml
+{% endif %}
         - script: |
             echo '$(System.DefaultWorkingDirectory)'
             make test

@@ -1,0 +1,40 @@
+"""Correlate successful and failed requests without recording user input."""
+
+import logging
+from uuid import UUID
+
+import pytest
+from fastapi import APIRouter, Request
+from fastapi.testclient import TestClient
+
+from {{python_package_import_name}}.app import get_application
+
+
+def test_request_logging(caplog: pytest.LogCaptureFixture) -> None:
+    """Return the same identifier seen by the handler and log the route template."""
+    app = get_application()
+
+    router = APIRouter()
+
+    @router.get("/items/{item}")
+    def show_id(request: Request) -> str:
+        return str(request.state.request_id)
+
+    @app.get("/failed")
+    def fail() -> None:
+        raise ValueError("fixture failure")
+
+    app.include_router(router, prefix="/v1")
+    caplog.set_level(logging.INFO, logger="uvicorn.error.{{python_package_import_name}}.requests")
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get("/v1/items/private?token=private", headers={"X-Request-ID": "client-42"})
+        assert response.json() == response.headers["x-request-id"] == "client-42"
+        missing = client.get("/unknown", headers={"X-Request-ID": "bad id"})
+        assert UUID(missing.headers["x-request-id"]).version == 4
+        failed = client.get("/failed")
+        assert failed.status_code == 500
+        assert UUID(failed.headers["x-request-id"]).version == 4
+    messages = [r.getMessage() for r in caplog.records if r.name == "uvicorn.error.{{python_package_import_name}}.requests"]
+    assert any("client-42 method=GET route=/v1/items/{item} status=200 duration_ms=" in m for m in messages)
+    assert any("status=500" in m for m in messages)
+    assert all("private" not in m for m in messages)

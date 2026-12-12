@@ -38,9 +38,19 @@ Shared configuration is loaded through `Config()` in
 
 When FastAPI is enabled, `get_application(config=None)` in `app/asgi.py` uses the supplied configuration or creates `Config()`. The factory stores the instance on `app.state.config` and mounts the root router at the configured API prefix.
 
-The lifespan initializes the shared `AiohttpClient` using `app.state.config` at startup and closes it at shutdown.
+The lifespan opens one `aiohttp.ClientSession` per app and closes it on shutdown. In a handler, use `request.app.state.http_client` for outbound requests. When upgrading a project that calls `AiohttpClient.get(...)`, pass the app session to the caller and use `session.get(...)`.
 
 The root router includes the health and ready endpoints when `include_health_endpoints` is true.
+
+Every HTTP response includes `X-Request-ID`. Handlers can read `request.state.request_id`. The `uvicorn.error.{{python_package_import_name}}.requests` logger emits the method, route pattern, response status, and elapsed milliseconds at INFO.
+{% if postgres_enabled %}
+
+Use `from {{python_package_import_name}}.database import transaction` and pass your application's database URL to `with transaction(url) as connection:`. A successful block commits and an exception rolls back. CI exercises both paths on disposable PostgreSQL. To run the same check locally, set `TEST_DATABASE_URL` to a disposable PostgreSQL database and run `uv run pytest tests/test_app/test_postgres.py`.
+{% endif %}
+{% if tracing_enabled %}
+
+HTTP requests emit OpenTelemetry server spans with the route pattern, method, and status. Configure your chosen SDK provider and exporter at process startup. The generated tracing test uses an in-memory exporter.
+{% endif %}
 
 Controllers and route handlers use `app.state.config`. Custom HTTP exceptions and error views are registered at the app level.
 {% endif %}

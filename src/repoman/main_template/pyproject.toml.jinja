@@ -53,6 +53,12 @@ dependencies = [
     "aiohttp>=3.14.5",
     "fastapi>=0.163.1",
     "uvicorn[standard]>=0.54.0",
+    {%- if postgres_enabled and not docs_only %}
+    "psycopg[binary]>=3.3.10",
+    {%- endif %}
+    {%- if tracing_enabled and not docs_only %}
+    "opentelemetry-api>=1.30.0",
+    {%- endif %}
     {%- endif %}
 ]
 
@@ -120,6 +126,9 @@ maintain = [
     "monkeytype>=23.3.0",
 ]
 ci = [
+    {%- if fastapi_enabled and tracing_enabled and not docs_only %}
+    "opentelemetry-sdk>=1.30.0",
+    {%- endif %}
     "coverage>=7.17.3",
     "httpx>=0.28.0",
     "httpx2>=2.3.0",

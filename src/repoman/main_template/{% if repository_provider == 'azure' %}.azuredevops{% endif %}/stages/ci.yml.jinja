@@ -112,6 +112,9 @@ stages:
               make install
             displayName: "Sync dependencies"
 
+{% if fastapi_enabled and postgres_enabled and not docs_only %}
+          - template: postgres.yml
+{% endif %}
           - script: |
               make test
             displayName: 'Run unit tests'

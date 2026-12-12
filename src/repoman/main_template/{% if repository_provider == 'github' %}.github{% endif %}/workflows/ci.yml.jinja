@@ -21,6 +21,17 @@ jobs:
   quality:
 
     runs-on: ubuntu-latest
+{% if fastapi_enabled and postgres_enabled and not docs_only %}
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: app_test
+          POSTGRES_PASSWORD: ci_test
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 3s --health-retries 30
+{% endif %}
 
     steps:
     - name: Checkout
@@ -45,6 +56,10 @@ jobs:
 
 {% if not docs_only %}
     - name: Generate coverage for the documentation build
+{% if fastapi_enabled and postgres_enabled %}
+      env:
+        TEST_DATABASE_URL: postgresql://postgres:ci_test@localhost:{% raw %}${{ job.services.postgres.ports['5432'] }}{% endraw %}/app_test
+{% endif %}
       run: make test-coverage-report
 
 {% endif %}
@@ -81,9 +96,10 @@ jobs:
           resolution: lowest-direct
         - os: windows-latest
           resolution: lowest-direct
-    runs-on: {% raw %}${{ matrix.os }}{% endraw %}
+    runs-on: {{ "${{ matrix.os }}" }}
     env:
-      UV_PYTHON: {% raw %}${{ matrix.python-version }}{% endraw %}
+      UV_PYTHON: {{ "${{ matrix.python-version }}" }}
+      UV_RESOLUTION: {{ "${{ matrix.resolution }}" }}
 
     steps:
     - name: Checkout
@@ -95,18 +111,16 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@v7.1.0
       with:
-        python-version: {% raw %}${{ matrix.python-version }}{% endraw %}
+        python-version: {{ "${{ matrix.python-version }}" }}
 
     - name: Setup uv
       uses: astral-sh/setup-uv@v10.3.3
       with:
         enable-cache: true
         cache-dependency-glob: pyproject.toml
-        cache-suffix: {% raw %}${{ matrix.resolution }}{% endraw %}
+        cache-suffix: {{ "${{ matrix.resolution }}" }}
 
     - name: Install dependencies
-      env:
-        UV_RESOLUTION: {% raw %}${{ matrix.resolution }}{% endraw %}
       run: make setup
 
     - name: Run the test suite
