@@ -1,17 +1,34 @@
-"""{{ project_name }} package.
+"""{{ project_name }} package.{{ "\n\n" ~ project_description ~ "\n" if project_description else "" }}"""
+{% if python_package_command_line_name %}
 
-{{ project_description }}
-"""
-
-from __future__ import annotations
+import sys
+from importlib import import_module
+from types import ModuleType
+from typing import TYPE_CHECKING, Any
+{% endif %}
 
 from {{python_package_import_name}}._version import debug_info, get_version
-{% if python_package_command_line_name -%}
-from {{ python_package_import_name }}.cli import cli
-from {{ python_package_import_name }}.cli.main_cli import main
+{% if python_package_command_line_name %}
 
-__all__: list[str] = ["cli", "debug_info", "get_version", "main"]
+if TYPE_CHECKING:
+    from {{python_package_import_name}}.cli import cli  # noqa: TC004 - lazy runtime export
+    from {{python_package_import_name}}.cli.main_cli import main  # noqa: TC004 - lazy runtime export
+
+
+class _Package(ModuleType):
+    """Keep the public cli object accessible even after importing the cli subpackage."""
+
+    def __getattribute__(self, name: str) -> Any:
+        if name == "cli":
+            return import_module(f"{__name__}.cli").cli
+        if name == "main":
+            return import_module(f"{__name__}.cli.main_cli").main
+        return super().__getattribute__(name)
+
+
+sys.modules[__name__].__class__ = _Package
+__all__ = ["cli", "debug_info", "get_version", "main"]
 {% else %}
 
-__all__: list[str] = ["debug_info", "get_version"]
+__all__ = ["debug_info", "get_version"]
 {% endif %}

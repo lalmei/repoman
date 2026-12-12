@@ -1,12 +1,10 @@
 """Configuration for the pytest test suite."""
 
-import os
-
 import pytest
+{% if python_package_command_line_name %}
 from typer import Typer
 from typer.testing import CliRunner
-{% if python_package_command_line_name -%}
-{{ "\n" -}}
+
 from {{ python_package_import_name }}.cli import cli
 
 # Register a test-only subcommand so tests can invoke a subcommand without template-provided commands
@@ -19,17 +17,6 @@ def _noop_callback() -> None:
 
 
 cli.add_typer(_noop_app, name="test-noop")
-
-
-@pytest.fixture(autouse=True)
-def _isolate_config_environment() -> None:
-    """Keep ambient shell config from changing generated test defaults."""
-    original_log_format = os.environ.pop("LOG_FORMAT", None)
-    try:
-        yield
-    finally:
-        if original_log_format is not None:
-            os.environ["LOG_FORMAT"] = original_log_format
 
 
 @pytest.fixture(scope="session")
@@ -63,3 +50,9 @@ def cli_app() -> Typer:
     """
     return cli
 {% endif %}
+
+
+@pytest.fixture(autouse=True)
+def _isolate_config_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep ambient shell config from changing generated test defaults."""
+    monkeypatch.delenv("LOG_FORMAT", raising=False)

@@ -40,6 +40,7 @@ def test_generated_typer_cli(tmp_path: Path, cli_runner: CliRunner, cli_app: Typ
             "--no-cov",
             "tests/test_cli",
             "tests/test_version.py",
+            "tests/test_package_import.py",
         ],
         cwd=project,
         capture_output=True,
